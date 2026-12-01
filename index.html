@@ -67,6 +67,8 @@
             align-items: center; transition: 0.3s; position: relative;
         }
         .device-card.alarm { border-color: var(--led-red); box-shadow: 0 0 20px rgba(248, 81, 73, 0.3); }
+        .device-card.cleaning { border-color: var(--led-green); box-shadow: 0 0 25px rgba(63, 185, 80, 0.45); }
+        
         .card-header {
             width: 100%; display: flex; justify-content: space-between; align-items: center;
             font-weight: bold; font-size: 16px; border-bottom: 1px solid var(--border-color);
@@ -78,22 +80,41 @@
             width: 85px; height: 85px; border-radius: 50%; background-color: var(--led-green);
             box-shadow: 0 0 30px var(--led-green); border: 4px solid #090c10;
             margin: 10px 0 15px 0; transition: all 0.3s;
+            display: flex; justify-content: center; align-items: center; font-size: 32px;
         }
-        .status-label { font-size: 18px; font-weight: bold; color: var(--led-green); margin-bottom: 15px; }
+        .status-label { font-size: 17px; font-weight: bold; color: var(--led-green); margin-bottom: 15px; text-align: center; }
+
+        /* 팬 작동 애니메이션 */
+        @keyframes spinFan {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes pulseGreen {
+            0%, 100% { box-shadow: 0 0 20px var(--led-green); transform: scale(1); }
+            50% { box-shadow: 0 0 45px var(--led-green); transform: scale(1.06); }
+        }
+        .fan-spinning {
+            display: inline-block;
+            animation: spinFan 0.45s linear infinite;
+        }
+        .led-cleaning {
+            animation: pulseGreen 0.8s ease-in-out infinite;
+        }
         
         .metrics { width: 100%; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
         .metric-row { display: flex; justify-content: space-between; background: #090c10; padding: 8px 12px; border-radius: 6px; }
         .metric-val { font-weight: bold; color: white; }
+        .fan-active-text { color: var(--led-green) !important; }
 
         .log-panel {
             background: #090c10; border: 1px solid var(--border-color); border-radius: 12px;
-            padding: 15px; height: 140px; overflow-y: auto; font-family: monospace; font-size: 13px;
+            padding: 15px; height: 145px; overflow-y: auto; font-family: monospace; font-size: 13px;
         }
         .log-item { margin-bottom: 6px; border-bottom: 1px dashed #21262d; padding-bottom: 4px; }
 
         /* 3. 발표자 조종기 화면 (휴대폰용 - 4대 개별 제어) */
         #controller-view {
-            display: none; flex-direction: column; align-items: center; width: 100%; max-width: 420px; gap: 15px;
+            display: none; flex-direction: column; align-items: center; width: 100%; max-width: 420px; gap: 12px;
         }
         .device-tabs {
             display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%;
@@ -105,25 +126,34 @@
         .tab-btn.active { background: var(--accent-blue); color: #000; border-color: var(--accent-blue); }
         
         #touch-sensor {
-            width: 220px; height: 220px; border-radius: 50%; background-color: var(--led-green);
+            width: 210px; height: 210px; border-radius: 50%; background-color: var(--led-green);
             box-shadow: 0 0 40px var(--led-green); border: 8px solid #21262d;
             display: flex; flex-direction: column; justify-content: center; align-items: center;
-            cursor: pointer; user-select: none; transition: 0.2s; margin: 10px 0;
+            cursor: pointer; user-select: none; transition: 0.2s; margin: 8px 0; text-align: center; padding: 10px;
         }
         #touch-sensor:active { transform: scale(0.95); }
-        #ctrl-dust { font-size: 48px; font-weight: bold; color: #000; margin: 0; }
+        #ctrl-dust { font-size: 46px; font-weight: bold; color: #000; margin: 0; }
+        #ctrl-sub { color: #000; font-weight: bold; font-size: 13px; margin-top: 4px; }
         
         .ctrl-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
         .c-btn {
-            padding: 15px; border-radius: 10px; border: none; font-weight: bold; font-size: 14px;
-            color: white; background: #21262d; cursor: pointer;
+            padding: 14px; border-radius: 10px; border: none; font-weight: bold; font-size: 13.5px;
+            color: white; background: #21262d; cursor: pointer; transition: 0.2s;
+        }
+        .c-btn:active { transform: scale(0.97); }
+        .c-btn.blower {
+            background: linear-gradient(135deg, #1a7f37, #2ea043);
+            grid-column: span 2; font-size: 15px; border: 1px solid #3fb950;
         }
         .c-btn.fire { background: #da3633; grid-column: span 2; }
-        .c-btn.reset-all { background: #238636; grid-column: span 2; }
+        .c-btn.reset-all { background: #30363d; grid-column: span 2; color: #c9d1d9; }
         
         .conn-badge {
             position: fixed; top: 10px; right: 10px; font-size: 11px;
-            background: #161b22; padding: 4px 10px; border-radius: 20px; border: 1px solid #30363d;
+            background: #161b22; padding: 4px 10px; border-radius: 20px; border: 1px solid #30363d; z-index: 100;
+        }
+        .toast-msg {
+            font-size: 12.5px; color: #d29922; min-height: 18px; font-weight: bold; text-align: center;
         }
     </style>
 </head>
@@ -143,7 +173,7 @@
         
         <button class="role-btn btn-controller" onclick="initMode('controller')">
             📱 현장 센서 시뮬레이터 (발표자용)
-            <span>4대 기기를 각각 선택해 먼지·습도·화재 조종</span>
+            <span>4대 기기 먼지·습도 조종 및 블로워 팬 가동</span>
         </button>
     </div>
 
@@ -152,7 +182,7 @@
         <div class="top-bar">
             <div class="top-title">
                 <h1>🏭 산업용 AI 4색 스마트 화재 감지기 통합 관제</h1>
-                <p>전원: 소방 상시 유선(24V) | 통신: 실시간 MQTT 클라우드 동기화</p>
+                <p>전원: 소방 배관 24V 직결 | 자가세정: 마이크로 블로워 팬 역회전 탑재</p>
             </div>
             <!-- QR 코드 자동 생성 영역 -->
             <div class="qr-box">
@@ -176,7 +206,7 @@
     <!-- 3. 발표자 조종기 화면 (휴대폰) -->
     <div id="controller-view">
         <h3 style="margin:0; color:white;">📱 다중 감지기 원격 시뮬레이터</h3>
-        <p style="margin:0; font-size:13px; color:var(--text-muted);">조종할 구역을 선택한 뒤 중앙 원을 터치하세요</p>
+        <p style="margin:0; font-size:12.5px; color:var(--text-muted);">구역 선택 후 원을 터치해 먼지를 쌓고 블로워 팬을 가동하세요</p>
         
         <!-- 4대 기기 선택 탭 -->
         <div class="device-tabs">
@@ -186,17 +216,20 @@
             <button class="tab-btn" onclick="selectDevice(3)">4. D동 분진</button>
         </div>
 
-        <div id="selected-name" style="font-weight:bold; color:var(--accent-blue); font-size:16px;">현재 제어 중: A동 제1물류창고</div>
+        <div id="selected-name" style="font-weight:bold; color:var(--accent-blue); font-size:15px;">현재 제어 중: A동 제1물류창고</div>
 
         <!-- 터치 렌즈 -->
         <div id="touch-sensor" onclick="touchAddDust()">
             <p id="ctrl-dust">12</p>
-            <span style="color:#000; font-weight:bold; font-size:14px;">터치하여 먼지 누적 (㎍/㎥)</span>
+            <span id="ctrl-sub">터치하여 먼지 누적 (㎍/㎥)</span>
         </div>
 
+        <div class="toast-msg" id="ctrl-toast"></div>
+
         <div class="ctrl-actions">
+            <button class="c-btn blower" onclick="runBlowerFan()">💨 마이크로 블로워 팬 작동 (역풍 세정)</button>
             <button class="c-btn" onclick="triggerEvent('humidity')">⚪ 고습도(수증기) 발생</button>
-            <button class="c-btn" onclick="triggerEvent('reset')">🟢 해당 기기 청소(초기화)</button>
+            <button class="c-btn" onclick="triggerEvent('reset')">🟢 수동 초기화</button>
             <button class="c-btn fire" onclick="triggerEvent('fire')">🔥 해당 구역 실제 화재 발생</button>
             <button class="c-btn reset-all" onclick="triggerEvent('resetAll')">🔄 4대 전체 시스템 초기화</button>
         </div>
@@ -208,24 +241,23 @@
         const topic = 'b2b-ai-fire-multi-demo-2026-kr';
         let client;
 
-        // 4대 감지기 초기 상태 데이터
+        // 4대 감지기 초기 상태 데이터 (fanActive: 블로워 팬 작동 여부)
         const defaultDevices = [
-            { id: 0, name: 'A동 제1물류창고', zone: '고층 랙 구역', dust: 12, temp: 21, hum: 45, mode: 'normal' },
-            { id: 1, name: 'B동 조립생산라인', zone: '지게차 이동로', dust: 18, temp: 24, hum: 42, mode: 'normal' },
-            { id: 2, name: 'C동 지하보관창고', zone: '결로·다습 구역', dust: 10, temp: 18, hum: 58, mode: 'normal' },
-            { id: 3, name: 'D동 분체도장실', zone: '고분진 집중 구역', dust: 25, temp: 26, hum: 40, mode: 'normal' }
+            { id: 0, name: 'A동 제1물류창고', zone: '고층 랙 구역', dust: 12, temp: 21, hum: 45, mode: 'normal', fanActive: false },
+            { id: 1, name: 'B동 조립생산라인', zone: '지게차 이동로', dust: 18, temp: 24, hum: 42, mode: 'normal', fanActive: false },
+            { id: 2, name: 'C동 지하보관창고', zone: '결로·다습 구역', dust: 10, temp: 18, hum: 58, mode: 'normal', fanActive: false },
+            { id: 3, name: 'D동 분체도장실', zone: '고분진 집중 구역', dust: 25, temp: 26, hum: 40, mode: 'normal', fanActive: false }
         ];
 
         let devices = JSON.parse(JSON.stringify(defaultDevices));
-        let activeIdx = 0; // 휴대폰에서 현재 선택된 기기 번호
+        let activeIdx = 0;
+        let fanTimers = {}; // 기기별 블로워 팬 타이머 관리
 
-        // QR 코드 자동 생성 (현재 접속한 웹사이트 URL 기반)
         window.onload = () => {
             const currentUrl = encodeURIComponent(window.location.href);
             document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${currentUrl}`;
             renderDashboardCards();
             
-            // URL 파라미터에 ?view=dashboard 가 있으면 바로 관제 화면으로 진입 (QR 스캔 시 편리)
             if (window.location.search.includes('view=dashboard')) {
                 initMode('dashboard');
             }
@@ -240,12 +272,10 @@
                 badge.innerText = '🟢 실시간 IoT 망 연결됨';
                 badge.style.color = '#3fb950';
 
-                // 양쪽 모두 토픽을 구독해 상태 동기화 유지
                 client.subscribe(topic);
 
                 if (mode === 'dashboard') {
                     document.getElementById('dashboard-view').style.display = 'flex';
-                    // QR 코드 URL에 자동 관제실 진입 파라미터 추가
                     const baseUrl = window.location.href.split('?')[0];
                     const qrTarget = encodeURIComponent(baseUrl + '?view=dashboard');
                     document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${qrTarget}`;
@@ -274,20 +304,33 @@
             devices.forEach(dev => {
                 let ledColor = 'var(--led-green)';
                 let statusText = '정상 감시 중';
-                let isAlarm = false;
+                let cardClass = 'device-card';
+                let ledExtraClass = '';
+                let ledInnerIcon = '';
+                let fanStatusText = '대기 중 (OFF)';
+                let fanStatusClass = 'metric-val';
 
-                if (dev.mode === 'fire') {
+                // 1순위: 블로워 팬 작동 중일 때 초록불 + 작동 중 표시
+                if (dev.fanActive) {
+                    ledColor = 'var(--led-green)';
+                    statusText = '🟢 블로워 팬 작동 중 (먼지 제거)';
+                    cardClass = 'device-card cleaning';
+                    ledExtraClass = 'led-cleaning';
+                    ledInnerIcon = '<span class="fan-spinning">🌀</span>';
+                    fanStatusText = '🌀 역풍 가동 중 (ON)';
+                    fanStatusClass = 'metric-val fan-active-text';
+                } else if (dev.mode === 'fire') {
                     ledColor = 'var(--led-red)';
                     statusText = '🔥 실제 화재! 즉각 경보';
-                    isAlarm = true;
+                    cardClass = 'device-card alarm';
                 } else if (dev.mode === 'humidity') {
                     ledColor = 'var(--led-white)';
                     statusText = '⚪ 고습도(수증기) 방어';
                 } else {
                     if (dev.dust >= 350) {
                         ledColor = 'var(--led-red)';
-                        statusText = '🔴 한계 초과 (핀셋 청소)';
-                        isAlarm = true;
+                        statusText = '🔴 한계 초과 (블로워 세정 요망)';
+                        cardClass = 'device-card alarm';
                     } else if (dev.dust >= 150) {
                         ledColor = 'var(--led-yellow)';
                         statusText = '🟡 분진 누적 (AI 영점보정)';
@@ -295,18 +338,18 @@
                 }
 
                 const card = document.createElement('div');
-                card.className = `device-card ${isAlarm ? 'alarm' : ''}`;
+                card.className = cardClass;
                 card.innerHTML = `
                     <div class="card-header">
                         <span>${dev.id + 1}. ${dev.name}</span>
                         <span class="zone-tag">${dev.zone}</span>
                     </div>
-                    <div class="led-circle" style="background-color:${ledColor}; box-shadow: 0 0 30px ${ledColor};"></div>
+                    <div class="led-circle ${ledExtraClass}" style="background-color:${ledColor}; box-shadow: 0 0 30px ${ledColor};">${ledInnerIcon}</div>
                     <div class="status-label" style="color:${ledColor};">${statusText}</div>
                     <div class="metrics">
                         <div class="metric-row"><span>분진 농도</span><span class="metric-val">${dev.dust} ㎍/㎥</span></div>
-                        <div class="metric-row"><span>실내 온도</span><span class="metric-val">${dev.temp}°C</span></div>
-                        <div class="metric-row"><span>실내 습도</span><span class="metric-val">${dev.hum}%</span></div>
+                        <div class="metric-row"><span>블로워 팬</span><span class="${fanStatusClass}">${fanStatusText}</span></div>
+                        <div class="metric-row"><span>온도 / 습도</span><span class="metric-val">${dev.temp}°C / ${dev.hum}%</span></div>
                     </div>
                 `;
                 grid.appendChild(card);
@@ -320,13 +363,28 @@
                 btn.classList.toggle('active', i === idx);
             });
             document.getElementById('selected-name').innerText = `현재 제어 중: ${devices[idx].name}`;
+            document.getElementById('ctrl-toast').innerText = '';
             updateControllerUI();
         }
 
         function updateControllerUI() {
             const dev = devices[activeIdx];
-            document.getElementById('ctrl-dust').innerText = dev.dust;
             const lens = document.getElementById('touch-sensor');
+            const dustEl = document.getElementById('ctrl-dust');
+            const subEl = document.getElementById('ctrl-sub');
+
+            if (dev.fanActive) {
+                lens.style.backgroundColor = 'var(--led-green)';
+                lens.style.boxShadow = '0 0 45px var(--led-green)';
+                lens.classList.add('led-cleaning');
+                dustEl.innerHTML = '<span class="fan-spinning">🌀</span>';
+                subEl.innerText = '블로워 팬 작동 중 (초록불)';
+                return;
+            }
+
+            lens.classList.remove('led-cleaning');
+            dustEl.innerText = dev.dust;
+            subEl.innerText = '터치하여 먼지 누적 (㎍/㎥)';
 
             let color = 'var(--led-green)';
             if (dev.mode === 'fire' || dev.dust >= 350) color = 'var(--led-red)';
@@ -339,44 +397,89 @@
 
         function touchAddDust() {
             const dev = devices[activeIdx];
+            if (dev.fanActive) return; // 팬 작동 중에는 터치 방지
+
             dev.mode = 'normal';
             dev.dust += Math.floor(Math.random() * 35) + 30;
             if (dev.dust > 500) dev.dust = 500;
+            document.getElementById('ctrl-toast').innerText = '';
 
             let logMsg = null;
             let logColor = '#c9d1d9';
             if (dev.dust >= 150 && dev.dust < 210) {
-                logMsg = `🟡 [${dev.name}] 분진 누적 감지(${dev.dust}㎍/㎥). AI가 오작동 방지를 위해 기준점을 자동 보정합니다.`;
+                logMsg = `🟡 [${dev.name}] 분진 누적 감지(${dev.dust}㎍/㎥). AI 영점 보정 중 (블로워 세정 가능 상태)`;
                 logColor = '#d29922';
             } else if (dev.dust >= 350 && dev.dust < 410) {
-                logMsg = `🔴 [${dev.name}] 필터 한계치 초과! 작업자 앱으로 '핀셋 청소' 유지보수 리포트를 발송했습니다.`;
+                logMsg = `🔴 [${dev.name}] 필터 한계치 초과(${dev.dust}㎍/㎥)! 블로워 팬 자가 세정 또는 점검이 필요합니다.`;
                 logColor = '#f85149';
             }
 
             publishSync(logMsg, logColor);
         }
 
+        /* --- 마이크로 블로워 팬 작동 (노란불·빨간불일 때만 실행) --- */
+        function runBlowerFan() {
+            const idx = activeIdx;
+            const dev = devices[idx];
+            const toast = document.getElementById('ctrl-toast');
+
+            if (dev.fanActive) {
+                toast.innerText = '이미 블로워 팬이 작동 중입니다.';
+                return;
+            }
+            if (dev.mode === 'fire') {
+                toast.innerText = '🔥 실제 화재 상태에서는 세정 대신 소방 경보가 유지됩니다.';
+                return;
+            }
+            // 노란불(150 이상) 또는 빨간불(350 이상) 상태인지 확인
+            if (dev.dust < 150) {
+                toast.innerText = '🟢 현재 정상(초록불) 상태라 먼지를 털 필요가 없습니다. 먼저 원을 터치해 먼지를 쌓아주세요!';
+                return;
+            }
+
+            toast.innerText = '';
+            dev.fanActive = true;
+            dev.mode = 'normal';
+            publishSync(`🟢 [${dev.name}] 마이크로 블로워 팬 작동 중! 역풍을 분사하여 광학 렌즈 먼지를 제거합니다. (초록불 점등)`, '#3fb950');
+
+            // 4초간 팬 가동 후 먼지 수치 초기화 및 정상 복귀
+            clearTimeout(fanTimers[idx]);
+            fanTimers[idx] = setTimeout(() => {
+                devices[idx].fanActive = false;
+                devices[idx].dust = defaultDevices[idx].dust;
+                publishSync(`✅ [${devices[idx].name}] 블로워 팬 자가 세정 완료! 분진 농도(${devices[idx].dust}㎍/㎥) 정상 감시 복귀.`, '#58a6ff');
+            }, 4000);
+        }
+
         function triggerEvent(action) {
-            const dev = devices[activeIdx];
+            const idx = activeIdx;
+            const dev = devices[idx];
+            document.getElementById('ctrl-toast').innerText = '';
             let logMsg = '';
             let logColor = '#c9d1d9';
 
             if (action === 'humidity') {
+                clearTimeout(fanTimers[idx]);
+                dev.fanActive = false;
                 dev.mode = 'humidity';
                 dev.hum = 97;
-                logMsg = `⚪ [${dev.name}] 습도 97% 급상승! AI가 수증기로 판별하여 비화재보(오작동) 경보를 차단했습니다.`;
+                logMsg = `⚪ [${dev.name}] 습도 97% 급상승! AI가 수증기로 판별하여 비화재보 경보를 차단했습니다.`;
                 logColor = '#ffffff';
             } else if (action === 'fire') {
+                clearTimeout(fanTimers[idx]);
+                dev.fanActive = false;
                 dev.mode = 'fire';
                 dev.temp = 78;
                 dev.dust = 999;
-                logMsg = `🔥 [긴급/투트랙] ${dev.name} 실제 화재 연기 및 고온(78°C) 감지! 지연 없이 즉각 소방 수신기 연동!`;
+                logMsg = `🔥 [긴급] ${dev.name} 실제 화재 연기 및 고온(78°C) 감지! 지연 없이 즉각 소방 수신기 연동!`;
                 logColor = '#f85149';
             } else if (action === 'reset') {
-                devices[activeIdx] = JSON.parse(JSON.stringify(defaultDevices[activeIdx]));
-                logMsg = `🟢 [${dev.name}] 핀셋 점검 및 청소가 완료되어 정상 모드로 복귀했습니다.`;
+                clearTimeout(fanTimers[idx]);
+                devices[idx] = JSON.parse(JSON.stringify(defaultDevices[idx]));
+                logMsg = `🟢 [${dev.name}] 수동 초기화 완료. 정상 모드로 복귀했습니다.`;
                 logColor = '#3fb950';
             } else if (action === 'resetAll') {
+                Object.keys(fanTimers).forEach(k => clearTimeout(fanTimers[k]));
                 devices = JSON.parse(JSON.stringify(defaultDevices));
                 logMsg = `🔄 [전체 초기화] 4개 구역 모든 감지기가 정상 감시 상태로 초기화되었습니다.`;
                 logColor = '#58a6ff';
